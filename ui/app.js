@@ -59,7 +59,8 @@ function pcControls() {
     <label class="field">Processeur<select name="cpu_id">${cpuOptions(my.ram_type, my.cpu_id, PC.cpu_id ? '' : PC.cpu_name || 'Autre processeur')}</select></label>
     <label class="field">Stockage<select name="storage">${storageOptions(my.storage)}</select></label>
     <label class="check"><input type="checkbox" name="stream"${my.stream ? ' checked' : ''}${isNvme(my.storage) ? '' : ' disabled'}>Autoriser le NVMe à compléter la RAM</label>
-    <button class="btn" id="redetect">Relire mon PC</button></div>`;
+    <button class="btn" id="redetect">Relire mon PC</button></div>
+    ${PC.disks.length ? `<p class="note">Disques trouvés : ${esc(PC.disks.join(', '))}.${PC.storage === 'nvme4' ? ' Windows n\'indique pas la génération du NVMe : PCIe 4.0 est supposé, corrigez si besoin.' : ''}</p>` : ''}`;
 }
 
 let adviceRun = 0;
