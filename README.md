@@ -1,0 +1,76 @@
+# Diapason
+
+**La meilleure IA locale, accordée à votre PC.**
+
+Une IA locale, c'est un assistant comme ChatGPT, mais qui tourne sur votre ordinateur : gratuit, sans abonnement, utilisable hors ligne, et vos textes restent chez vous. Le problème : il en existe des milliers, et la bonne dépend de votre matériel. Trop grosse, elle rame. Trop petite, elle répond mal.
+
+Diapason lit la configuration de votre PC et vous dit laquelle prendre, dans quelle version, à quelle vitesse elle tournera, et où la télécharger.
+
+### [Télécharger Diapason pour Windows](https://github.com/mathisadv-cpu/diapason/releases/latest)
+
+![Le conseil de Diapason pour un PC avec une RX 9070 XT](docs/mon-pc.png)
+
+## Installer en trois étapes
+
+1. Ouvrez la [dernière version](https://github.com/mathisadv-cpu/diapason/releases/latest) et téléchargez le fichier qui finit par `-setup.exe`.
+2. Lancez-le. Aucun droit administrateur n'est demandé. Si Windows affiche « Windows a protégé votre ordinateur », c'est que l'installateur n'a pas de certificat payant : cliquez sur « Informations complémentaires », puis « Exécuter quand même ».
+3. Ouvrez Diapason : le conseil pour votre PC s'affiche tout seul.
+
+Ensuite, l'application se met à jour seule. À chaque démarrage, elle cherche une nouvelle version, vérifie sa signature et l'installe après un décompte que vous pouvez annuler.
+
+## Ce que fait chaque menu
+
+### 1. Mon PC
+
+Diapason détecte la carte graphique, la RAM, le processeur et le disque, puis affiche l'IA la plus équilibrée, celle qui sait tout faire. Juste en dessous : la meilleure pour discuter, pour coder, pour créer des objets 3D et pour les tâches internes (résumer, trier, extraire, automatiser). Vous pouvez changer une valeur pour voir, par exemple, ce qu'apporterait plus de RAM.
+
+### 2. Cartes NVIDIA
+
+Toutes les cartes, de la RTX 5090 à la GT 1030, chacune avec l'IA qui lui convient. Choisissez la RAM (DDR5, DDR4 ou DDR3), sa quantité, le processeur et le stockage : le tableau se recalcule.
+
+![Tableau des cartes NVIDIA](docs/nvidia.png)
+
+### 3. Cartes AMD
+
+La même chose, de la RX 9070 XT à la RX 550. Ici, l'onglet Modélisation 3D.
+
+![Tableau des cartes AMD, onglet modélisation 3D](docs/amd-3d.png)
+
+### 4. Toutes les IA, de A à Z
+
+Plus de 1 100 IA (texte, image, vidéo, voix, 3D...) avec leur lien de téléchargement et, pour celles de texte, une indication : tient-elle sur votre PC ? Il en paraît chaque jour, donc aucune liste n'est complète : un bouton cherche aussi en direct sur Hugging Face.
+
+![Catalogue de A à Z](docs/catalogue.png)
+
+## Les mots à connaître
+
+| Mot | Ce que ça veut dire |
+| --- | --- |
+| VRAM | La mémoire de la carte graphique. Plus l'IA y tient, plus elle répond vite. |
+| RAM | La mémoire du PC. Elle prend le relais quand la VRAM est pleine, en plus lent. |
+| Jetons/s | La vitesse de réponse. Un jeton vaut environ trois quarts de mot. |
+| Compression (Q4, Q6...) | Une version allégée de l'IA. Plus le chiffre est bas, plus elle est légère et moins elle est précise. |
+| NVMe | Un SSD très rapide. Il accélère le démarrage, et certaines IA s'en servent pendant la réponse. |
+
+## Comment les conseils sont calculés
+
+- **Mémoire** : tailles réelles des fichiers GGUF publiés sur Hugging Face, plus le contexte, moins ce que Windows occupe.
+- **Vitesse** : estimée d'après la bande passante de la carte et de la RAM, plafonnée par le processeur. Les tests automatiques comparent le calcul à sept débits relevés par des utilisateurs de llama.cpp (tolérance d'un facteur 1,6).
+- **Stockage** : il sert au chargement. Certains modèles (Qwen4, Qwen 3.8 Flash Next) lisent aussi une table annexe sur le SSD pendant la réponse. L'option « Autoriser le NVMe à compléter la RAM » permet de faire déborder les modèles à experts sur le NVMe.
+- **Qualité** : note éditoriale de 0 à 100 par usage, inspirée de tests publics (Artificial Analysis, fiches des éditeurs), réduite selon la compression. Ce n'est pas une mesure officielle.
+- **3D** : VRAM annoncée par les éditeurs dans leurs dépôts.
+
+## Développer
+
+```powershell
+npm install --global @tauri-apps/cli@2
+tauri dev
+```
+
+`cargo test` dans `src-tauri` lance les tests. `python tools/build_catalog.py` rafraîchit les modèles et le catalogue.
+
+Pour publier : changez `version` dans `src-tauri/tauri.conf.json` et `src-tauri/Cargo.toml`, puis poussez un tag `vX.Y.Z`. GitHub Actions construit, signe et publie.
+
+## Licence
+
+MIT. Chaque IA listée garde sa propre licence.

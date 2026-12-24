@@ -1,0 +1,31 @@
+name: Publier une version
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - name: Vérifier que le tag correspond à la version
+        shell: bash
+        run: test "v$(jq -r .version src-tauri/tauri.conf.json)" = "$GITHUB_REF_NAME"
+      - run: cargo test --lib
+        working-directory: src-tauri
+      - run: npm install --global @tauri-apps/cli@2
+      - name: Construire, signer et publier
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          tauriScript: tauri
+          tagName: ${{ github.ref_name }}
+          releaseName: Diapason ${{ github.ref_name }}
+          releaseBody: "Téléchargez le fichier `-setup.exe` ci-dessous. Les versions déjà installées se mettent à jour seules."

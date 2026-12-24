@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diapason</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="side" aria-label="Menus">
+  <div class="brand">
+    <svg viewBox="0 0 48 48" aria-hidden="true"><g fill="none" stroke-linecap="round"><path class="fork" d="M18 7v14a6 6 0 0 0 12 0V7M24 27v14"/><path class="wave" d="M11 10c-2.4 4-2.4 8 0 12M37 10c2.4 4 2.4 8 0 12"/></g></svg>
+    <div><b>Diapason</b><span>L'IA accordée à votre PC</span></div>
+  </div>
+  <button data-page="pc" aria-current="page">Mon PC</button>
+  <button data-page="nvidia">Cartes NVIDIA</button>
+  <button data-page="amd">Cartes AMD</button>
+  <button data-page="catalog">Toutes les IA, de A à Z</button>
+  <div class="foot"><span id="version"></span><button id="check" class="link">Chercher une mise à jour</button><span id="update-msg" role="status"></span></div>
+</nav>
+<main>
+  <section id="pc"></section>
+  <section id="gpu" hidden></section>
+  <section id="catalog" hidden></section>
+</main>
+<aside id="update" class="toast" role="status" hidden></aside>
+<script src="app.js"></script>
+</body>
+</html>
