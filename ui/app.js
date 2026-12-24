@@ -46,6 +46,45 @@ function gauges(p, vram, ram, storage) {
     <div><span>Stockage</span>${bar(p.disk_gb, p.download_gb, 'd')}<small>${a}, ${b}</small></div></div>`;
 }
 
+/* ---------- Priorité et tri ---------- */
+const PRIOS = [[0.1, 'Intelligence'], [0.5, 'Équilibre'], [0.9, 'Vitesse']];
+const prio = { pc: 0.5, gpu: 0.5 };
+const prioHtml = id => `<div class="field">Priorité<div class="seg" role="group" aria-label="Priorité">${PRIOS.map(([v, n]) => `<button data-prio="${id}:${v}" aria-pressed="${prio[id] === v}">${n}</button>`).join('')}</div></div>`;
+
+const PLACE_ORDER = ['gpu', 'mixte', 'disque', 'cpu'];
+/** clé : [titre, valeur à trier, premier sens (1 = croissant), colonne de nombres] */
+const PICK_COLS = {
+  rank: ['Rang', p => p.rank, 1, 1], name: ['IA', p => p.name, 1], quality: ['Intelligence', p => p.quality, -1, 1], tps: ['Vitesse', p => p.tps, -1, 1],
+  time: ['300 mots en', p => 1 / p.tps, 1, 1], score: ['Note au réglage', p => p.score, -1, 1], place: ['Où elle tourne', p => PLACE_ORDER.indexOf(p.place), 1],
+  disk: ['Stockage', p => p.disk_role, 1], size: ['Taille', p => p.download_gb, 1, 1],
+};
+const PICK3_COLS = { rank: ['Rang', p => p.rank, 1, 1], name: ['IA', p => p.name, 1], mode: ['Mode', p => p.mode, 1], output: ['Résultat', p => p.output, 1], vram: ['VRAM demandée', p => p.vram_need, 1, 1] };
+const rowCol = (k, title) => { const [n, f, d, num] = PICK_COLS[k]; return [title ?? n, r => r.picks[0] && f(r.picks[0]), d, num]; };
+const GPU_COLS = { card: ['Carte', r => r.gpu.name, 1], vram: ['VRAM', r => r.gpu.vram, -1, 1], name: rowCol('name', 'IA conseillée'), tps: rowCol('tps'), quality: rowCol('quality'), place: rowCol('place'), disk: rowCol('disk'),
+  gen: ['Générateur 3D conseillé', r => r.trois_d[0]?.name, 1], mode: ['Mode', r => r.trois_d[0]?.mode, 1], coder: ['Pour scripter Blender', r => r.picks[0]?.name, 1] };
+const TABLES = { pc: PICK_COLS, pc3: PICK3_COLS, gpu: GPU_COLS, gpu3: GPU_COLS, cmp: PICK_COLS };
+const sorts = { cmp: { k: 'tps', d: -1 } };
+function th(table, k) {
+  const [title, , , num] = TABLES[table][k], s = sorts[table], on = s?.k === k;
+  return `<th class="s${num ? ' n' : ''}"${on ? ` aria-sort="${s.d > 0 ? 'ascending' : 'descending'}"` : ''}><button data-sort="${table}:${k}" title="Trier">${title}</button></th>`;
+}
+function sorted(table, list, cols) {
+  const s = sorts[table]; if (!s) return list;
+  const f = cols[s.k][1];
+  return [...list].sort((a, b) => {
+    const x = f(a), y = f(b);
+    if (x == null || y == null) return (x == null) - (y == null); // sans valeur : toujours à la fin
+    return s.d * (typeof x === 'string' ? x.localeCompare(y, 'fr', { numeric: true }) : x - y);
+  });
+}
+/** Premier clic : sens naturel. Deuxième : inverse. Troisième : ordre d'origine. */
+function clickSort(key) {
+  const [table, k] = key.split(':'), first = TABLES[table][k][2], s = sorts[table];
+  sorts[table] = s?.k !== k ? { k, d: first } : s.d === first ? { k, d: -first } : null;
+  if (table === 'cmp') drawCmpTable(); else if (table.startsWith('gpu')) drawRows(); else drawRank();
+  $(`[data-sort="${key}"]`)?.focus();
+}
+
 /* ---------- Mon PC ---------- */
 function pcControls() {
   const groups = [['NVIDIA', HW.nvidia], ['AMD', HW.amd], ['Intel', HW.intel]];
@@ -59,24 +98,26 @@ function pcControls() {
     <label class="field">Processeur<select name="cpu_id">${cpuOptions(my.ram_type, my.cpu_id, PC.cpu_id ? '' : PC.cpu_name || 'Autre processeur')}</select></label>
     <label class="field">Stockage<select name="storage">${storageOptions(my.storage)}</select></label>
     <label class="check"><input type="checkbox" name="stream"${my.stream ? ' checked' : ''}${isNvme(my.storage) ? '' : ' disabled'}>Autoriser le NVMe à compléter la RAM</label>
+    ${prioHtml('pc')}
     <button class="btn" id="redetect">Relire mon PC</button></div>
     ${PC.disks.length ? `<p class="note">Disques trouvés : ${esc(PC.disks.join(', '))}.${PC.storage === 'nvme4' ? ' Windows n\'indique pas la génération du NVMe : PCIe 4.0 est supposé, corrigez si besoin.' : ''}</p>` : ''}`;
 }
 
-let adviceRun = 0;
+let adviceRun = 0, advice;
 async function renderPc() {
   const run = ++adviceRun;
-  const a = await invoke('advise', { config: my });
+  const a = await invoke('advise', { config: { ...my, balance: prio.pc } });
   if (run !== adviceRun) return;
+  advice = a;
   store.set('pc', { my, sig: JSON.stringify(fromPc()) });
-  const top = a.equilibre[0], vram = a.gpu?.vram ?? 0, list = a[pcUse === '3d' ? 'trois_d' : pcUse];
+  const top = a.equilibre[0], vram = a.gpu?.vram ?? 0;
   const chosen = PC.gpus.length > 1 ? ` ${PC.gpus.length} cartes trouvées, la plus puissante est retenue.` : '';
   $('#pc').innerHTML = `<div class="head"><h1>La meilleure IA pour votre PC</h1>
     <p>Configuration lue automatiquement.${chosen} Corrigez une valeur si besoin, le classement se refait aussitôt.</p></div>
     ${pcControls()}
     ${top ? `<article class="hero"><div><h2>${esc(top.name)}</h2><p class="why">${esc(top.summary)}</p></div>
       <div class="facts"><div><b>${speed(top)}</b><span>vitesse estimée</span></div><div><b>${go(top.download_gb)}</b><span>à télécharger</span></div>
-        <div><b>${esc(top.quant.replace('UD-', ''))}</b><span>compression choisie</span></div><div><b>${nf(top.quality)} / 100</b><span>qualité, usage équilibré</span></div></div>
+        <div><b>${esc(top.quant.replace('UD-', ''))}</b><span>compression choisie</span></div><div><b>${nf(top.quality)} / 100</b><span>intelligence, usage équilibré</span></div></div>
       ${gauges(top, vram, my.ram_gb, my.storage)}
       <div class="actions"><button class="btn main" data-url="${esc(top.url)}">Télécharger ${esc(top.name)}</button><button class="btn" data-url="${esc(top.page)}">Fiche de l'éditeur</button></div>
       <details><summary>Comment l'installer</summary><p>Le plus simple : installez <button class="link" data-url="https://lmstudio.ai/">LM Studio</button>, cherchez « ${esc(top.name)} » et prenez la version ${esc(top.quant)}.</p>
@@ -84,20 +125,25 @@ async function renderPc() {
     <div class="uses">${USES.map(([id, n, d]) => { const p = a[id === '3d' ? 'trois_d' : id][0];
       return `<button class="use" data-use="${id}" aria-pressed="${id === pcUse}"><span>${n}</span><b>${esc(p?.name ?? 'Pas assez de mémoire')}</b><span>${p ? (id === '3d' ? esc(p.mode) : speed(p)) : d}</span></button>`; }).join('')}</div>
     <div class="head"><h2>Classement : ${USES.find(u => u[0] === pcUse)[1].toLowerCase()}</h2><p>${USES.find(u => u[0] === pcUse)[2]}.</p></div>
-    ${pcUse === '3d' ? table3d(list, a.code[0]) : tableText(list)}
-    <p class="note">Les vitesses sont des estimations calculées depuis les caractéristiques du matériel, à ±50 % près. Un jeton vaut environ trois quarts de mot : dès 10 jetons/s, la réponse arrive plus vite qu'on ne lit. La qualité est une note indicative inspirée de tests publics.</p>`;
+    <div id="pc-rank"></div>
+    <p class="note">Les vitesses sont des estimations calculées depuis les caractéristiques du matériel, à ±50 % près. Un jeton vaut environ trois quarts de mot : dès 10 jetons/s, la réponse arrive plus vite qu'on ne lit. L'intelligence est une note indicative inspirée de tests publics.</p>`;
+  drawRank();
 }
-const tableText = l => `<div class="wrap"><table><thead><tr><th class="n">Rang</th><th>IA</th><th class="n">Qualité</th><th class="n">Vitesse</th><th>Où elle tourne</th><th>Stockage</th><th class="n">Taille</th><th></th></tr></thead><tbody>
-  ${l.map((p, i) => `<tr><td class="n">${i + 1}</td><td><strong>${esc(p.name)}</strong><small>${esc(p.publisher)}, ${esc(p.quant.replace('UD-', ''))}, licence ${esc(p.license)}</small></td><td class="n">${nf(p.quality)}</td><td class="n">${speed(p)}</td><td>${place(p)}</td><td>${diskText(p, my.storage)[0]}</td><td class="n">${go(p.download_gb)}</td><td><button class="link" data-url="${esc(p.url)}">Télécharger</button></td></tr>`).join('')}</tbody></table></div>`;
-const table3d = (l, coder) => `<div class="wrap"><table><thead><tr><th class="n">Rang</th><th>IA</th><th>Mode</th><th>Résultat</th><th class="n">VRAM demandée</th><th></th></tr></thead><tbody>
-  ${l.length ? l.map((p, i) => `<tr><td class="n">${i + 1}</td><td><strong>${esc(p.name)}</strong><small>${esc(p.note)}</small></td><td>${esc(p.mode)}</td><td>${esc(p.output)}</td><td class="n">${p.vram_need ? go(p.vram_need) : 'aucune'}</td><td><button class="link" data-url="${esc(p.url)}">Télécharger</button></td></tr>`).join('') : '<tr><td colspan="6">Aucun générateur 3D ne tient dans cette configuration.</td></tr>'}</tbody></table></div>
+function drawRank() {
+  const list = advice[pcUse === '3d' ? 'trois_d' : pcUse].map((p, i) => ({ ...p, rank: i + 1 }));
+  $('#pc-rank').innerHTML = pcUse === '3d' ? table3d(sorted('pc3', list, PICK3_COLS), advice.code[0]) : tableText(sorted('pc', list, PICK_COLS));
+}
+const tableText = l => `<div class="wrap"><table><thead><tr>${['rank', 'name', 'quality', 'tps', 'place', 'disk', 'size'].map(k => th('pc', k)).join('')}<th></th></tr></thead><tbody>
+  ${l.map(p => `<tr><td class="n">${p.rank}</td><td><strong>${esc(p.name)}</strong><small>${esc(p.publisher)}, ${esc(p.quant.replace('UD-', ''))}, licence ${esc(p.license)}</small></td><td class="n">${nf(p.quality)}</td><td class="n">${speed(p)}</td><td>${place(p)}</td><td>${diskText(p, my.storage)[0]}</td><td class="n">${go(p.download_gb)}</td><td><button class="link" data-url="${esc(p.url)}">Télécharger</button></td></tr>`).join('')}</tbody></table></div>`;
+const table3d = (l, coder) => `<div class="wrap"><table><thead><tr>${['rank', 'name', 'mode', 'output', 'vram'].map(k => th('pc3', k)).join('')}<th></th></tr></thead><tbody>
+  ${l.length ? l.map(p => `<tr><td class="n">${p.rank}</td><td><strong>${esc(p.name)}</strong><small>${esc(p.note)}</small></td><td>${esc(p.mode)}</td><td>${esc(p.output)}</td><td class="n">${p.vram_need ? go(p.vram_need) : 'aucune'}</td><td><button class="link" data-url="${esc(p.url)}">Télécharger</button></td></tr>`).join('') : '<tr><td colspan="6">Aucun générateur 3D ne tient dans cette configuration.</td></tr>'}</tbody></table></div>
   ${coder ? `<p class="note">Ces IA partent d'une image et créent un objet. Pour écrire des scripts Blender ou OpenSCAD, prenez plutôt ${esc(coder.name)} : <button class="link" data-url="${esc(coder.url)}">télécharger</button>.</p>` : ''}`;
 
 /* ---------- NVIDIA / AMD ---------- */
 let vendor = 'nvidia', tableRun = 0, rows = [];
 async function renderGpu() {
   const run = ++tableRun, nv = vendor === 'nvidia';
-  const cfg = { gpu: null, gpu_vram: null, ram_gb: bench.ram_gb, ram_type: bench.ram_type, ram_mts: null, ram_sticks: null, cpu_id: bench.cpu_id, cpu_name: null, cores: null, storage: bench.storage, stream: bench.stream };
+  const cfg = { gpu: null, gpu_vram: null, ram_gb: bench.ram_gb, ram_type: bench.ram_type, ram_mts: null, ram_sticks: null, cpu_id: bench.cpu_id, cpu_name: null, cores: null, storage: bench.storage, stream: bench.stream, balance: prio.gpu };
   const data = await invoke('gpu_table', { vendor, usage: bench.usage, config: cfg });
   if (run !== tableRun) return;
   rows = data; store.set('bench', bench);
@@ -109,22 +155,23 @@ async function renderGpu() {
       <label class="field">Processeur<select name="cpu_id">${cpuOptions(bench.ram_type, bench.cpu_id)}</select></label>
       <label class="field">Stockage<select name="storage">${storageOptions(bench.storage)}</select></label>
       <label class="check"><input type="checkbox" name="stream"${bench.stream ? ' checked' : ''}${isNvme(bench.storage) ? '' : ' disabled'}>Autoriser le NVMe à compléter la RAM</label>
+      ${prioHtml('gpu')}
       <label class="check"><input type="checkbox" name="laptop"${bench.laptop ? ' checked' : ''}>Afficher les cartes de portables</label></div>
     <div class="tabs" role="tablist">${USES.map(([id, n]) => `<button role="tab" data-tab="${id}" aria-selected="${id === bench.usage}">${n}</button>`).join('')}</div>
     <div class="wrap"><table id="gpu-table"></table></div>
-    <p class="note">${bench.usage === '3d' ? (nv ? 'La VRAM demandée est celle publiée par chaque éditeur.' : "Sur AMD, ces générateurs passent par ComfyUI avec ROCm. La texture, qui exige CUDA, n'est pas proposée.") : 'Vitesses estimées, à ±50 % près. Cliquez sur une carte pour voir les autres choix et les commandes.'}
+    <p class="note">${bench.usage === '3d' ? (nv ? 'La VRAM demandée est celle publiée par chaque éditeur.' : "Sur AMD, ces générateurs passent par ComfyUI avec ROCm. La texture, qui exige CUDA, n'est pas proposée.") : 'Vitesses estimées, à ±50 % près. Cliquez sur un titre de colonne pour trier, sur une carte pour voir les autres choix et les commandes.'}
     ${bench.storage === 'hdd' ? ' Un disque dur ne sert qu\'au stockage : le chargement est très long.' : ''}</p>`;
   drawRows();
 }
 function drawRows() {
-  const d3 = bench.usage === '3d'; let series = '', html = `<thead><tr><th>Carte</th><th class="n">VRAM</th>${d3 ? '<th>Générateur 3D conseillé</th><th>Mode</th><th>Pour scripter Blender</th>' : '<th>IA conseillée</th><th class="n">Vitesse</th><th>Où elle tourne</th><th>Stockage</th>'}</tr></thead><tbody>`;
-  rows.filter(r => bench.laptop || !r.gpu.laptop).forEach(r => {
+  const d3 = bench.usage === '3d', tb = d3 ? 'gpu3' : 'gpu'; let series = '', html = `<thead><tr>${(d3 ? ['card', 'vram', 'gen', 'mode', 'coder'] : ['card', 'vram', 'name', 'tps', 'quality', 'place', 'disk']).map(k => th(tb, k)).join('')}</tr></thead><tbody>`;
+  sorted(tb, rows.filter(r => bench.laptop || !r.gpu.laptop), GPU_COLS).forEach(r => {
     const g = r.gpu, p = r.picks[0], t = r.trois_d[0], open = openRow === g.name;
-    if (g.series !== series) { series = g.series; html += `<tr class="series"><td colspan="6">${esc(series)}</td></tr>`; }
+    if (!sorts[tb] && g.series !== series) { series = g.series; html += `<tr class="series"><td colspan="7">${esc(series)}</td></tr>`; }
     html += `<tr class="row" data-row="${esc(g.name)}"><td><button class="toggle" aria-expanded="${open}">${esc(g.name)}</button><small>${nf(g.bw)} Go/s, ${esc(g.backend)}</small></td><td class="n">${go(g.vram)}</td>` + (d3
       ? `<td><strong>${esc(t?.name ?? 'Aucun ne tient')}</strong><small>${esc(t?.output ?? '')}</small></td><td>${esc(t?.mode ?? '')}</td><td>${esc(p?.name ?? '')}<small>${p ? speed(p) : ''}</small></td>`
-      : p ? `<td><strong>${esc(p.name)}</strong><small>${esc(p.quant.replace('UD-', ''))}, ${go(p.download_gb)}</small></td><td class="n">${speed(p)}</td><td>${place(p)}</td><td>${diskText(p, bench.storage).map((x, i) => i ? `<small>${x}</small>` : x).join('')}</td>` : '<td colspan="4">Aucun modèle ne tient</td>') + '</tr>';
-    if (open) html += `<tr><td colspan="6"><div class="detail">${d3 ? `<ul>${r.trois_d.map(x => `<li><button class="link" data-url="${esc(x.url)}">${esc(x.name)}</button> (${esc(x.mode)}). ${esc(x.note)}</li>`).join('') || '<li>Aucun générateur ne tient dans cette configuration.</li>'}</ul>` : ''}
+      : p ? `<td><strong>${esc(p.name)}</strong><small>${esc(p.quant.replace('UD-', ''))}, ${go(p.download_gb)}</small></td><td class="n">${speed(p)}</td><td class="n">${nf(p.quality)}</td><td>${place(p)}</td><td>${diskText(p, bench.storage).map((x, i) => i ? `<small>${x}</small>` : x).join('')}</td>` : '<td colspan="5">Aucun modèle ne tient</td>') + '</tr>';
+    if (open) html += `<tr><td colspan="7"><div class="detail">${d3 ? `<ul>${r.trois_d.map(x => `<li><button class="link" data-url="${esc(x.url)}">${esc(x.name)}</button> (${esc(x.mode)}). ${esc(x.note)}</li>`).join('') || '<li>Aucun générateur ne tient dans cette configuration.</li>'}</ul>` : ''}
       ${p ? `${d3 ? `<h3>${esc(p.name)} pour scripter Blender</h3>` : `<p>${esc(p.summary)}</p>`}${gauges(p, g.vram, bench.ram_gb, bench.storage)}${commands(p)}
       <div class="actions"><button class="btn main" data-url="${esc(p.url)}">Télécharger ${esc(p.name)}</button></div>
       ${d3 ? '' : `<div><h3>Autres bons choix</h3><ul>${r.picks.slice(1).map(x => `<li><button class="link" data-url="${esc(x.url)}">${esc(x.name)}</button>, ${esc(x.quant.replace('UD-', ''))}, ${speed(x)}, ${PLACES[x.place][0].replace(/^C/, 'c').replace(/^P/, 'p')}</li>`).join('')}</ul></div>`}` : ''}</div></td></tr>`;
@@ -139,7 +186,14 @@ function fit(m) {
   const vram = [...HW.nvidia, ...HW.amd, ...HW.intel].find(g => g.name === my.gpu)?.vram ?? 0, need = m.params_b * 0.6 + 1;
   return need <= vram - 0.8 ? 'Tient sur votre carte' : need <= vram + my.ram_gb - 7 ? 'Carte + RAM' : 'Trop gros pour ce PC';
 }
-const item = m => `<div class="item"><div><b>${esc(m.name)}</b><small>${esc(m.by)}${m.sizes?.length ? ', ' + esc(m.sizes.join(' ')) : m.params_b ? `, ${nf(m.params_b, 1)} milliards de paramètres` : ''}${m.gated ? ', compte requis' : ''}${m.desc ? '. ' + esc(m.desc) : ''}</small></div>
+/** Taille en milliards de paramètres ; à défaut, la plus petite version annoncée par Ollama (« 270m », « 8b »). */
+function sizeOf(m) {
+  if (m.params_b >= 0.01) return m.params_b;
+  const l = (m.sizes ?? []).map(s => /^e?([\d.]+)([mb])$/i.exec(s)).filter(Boolean).map(x => x[1] / (/m/i.test(x[2]) ? 1000 : 1)).filter(n => n >= 0.01); // « 1m » désigne un contexte, pas une taille
+  return l.length ? Math.min(...l) : null;
+}
+const CAT_SORTS = [['az', 'De A à Z'], ['za', 'De Z à A'], ['small', 'Les plus légères, donc rapides'], ['big', 'Les plus grosses'], ['by', 'Par éditeur']];
+const item = m => `<div class="item"><div><b>${esc(m.name)}</b><small>${esc(m.by)}${m.sizes?.length ? ', ' + esc(m.sizes.join(' ')) : m.params_b ? m.params_b < 0.95 ? `, ${nf(Math.max(1, m.params_b * 1000))} millions de paramètres` : `, ${nf(m.params_b, 1)} milliards de paramètres` : ''}${m.gated ? ', compte requis' : ''}${m.desc ? '. ' + esc(m.desc) : ''}</small></div>
   <span>${esc(m.cat)}</span><span>${fit(m)}</span><button class="btn" data-url="${esc(m.url)}">Télécharger</button></div>`;
 async function renderCatalog() {
   catalog ??= await invoke('catalog');
@@ -148,22 +202,27 @@ async function renderCatalog() {
     $('#catalog').innerHTML = `<div class="head"><h1>Toutes les IA locales, de A à Z</h1><p>${nf(catalog.length)} IA avec leur lien de téléchargement. Il en paraît chaque jour : ce qui manque ici se cherche en direct sur Hugging Face.</p></div>
       <div class="sticky"><div class="controls"><input class="search" id="cat-q" type="search" placeholder="Nom, éditeur ou usage" aria-label="Rechercher une IA" style="width:280px">
         <select class="search" id="cat-c" aria-label="Catégorie"><option value="">Toutes les catégories</option>${options(cats.map(c => [c, c]))}</select>
+        <select class="search" id="cat-s" aria-label="Trier">${options(CAT_SORTS)}</select>
         <label class="check"><input type="checkbox" id="cat-f">Seulement celles qui tiennent sur mon PC</label><button class="btn" id="hf">Chercher sur Hugging Face</button></div>
         <div class="letters">${[...'#ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(l => `<button data-letter="${l}">${l}</button>`).join('')}</div></div><div id="live"></div><div class="list" id="cat-list"></div>`;
   }
   drawCatalog();
 }
 function drawCatalog() {
-  const q = $('#cat-q').value.trim().toLowerCase(), c = $('#cat-c').value, f = $('#cat-f').checked, by = {};
-  let n = 0;
+  const q = $('#cat-q').value.trim().toLowerCase(), c = $('#cat-c').value, f = $('#cat-f').checked, sort = $('#cat-s').value, alpha = sort === 'az' || sort === 'za', by = {};
   for (const m of catalog) {
     if (c && m.cat !== c || q && !`${m.name} ${m.by} ${m.cat} ${m.desc}`.toLowerCase().includes(q)) continue;
     if (f && !/^(Tient|Carte)/.test(fit(m))) continue;
-    (by[letter(m.name)] ??= []).push(m); n++;
+    const g = alpha ? letter(m.name) : sort === 'by' ? m.by : sizeOf(m) == null ? 'Taille non précisée' : 'Triées par nombre de paramètres';
+    (by[g] ??= []).push(m);
   }
-  $('#cat-list').innerHTML = Object.keys(by).sort().map(l => `<div class="group" id="l-${l === '#' ? 'num' : l}"><h2>${l}</h2>${by[l].map(item).join('')}</div>`).join('')
+  const keys = Object.keys(by).sort((a, b) => a.localeCompare(b, 'fr'));
+  if (sort === 'za') { keys.reverse(); keys.forEach(k => by[k].reverse()); }
+  if (sort === 'small' || sort === 'big') { keys.sort((a, b) => a.startsWith('Taille') - b.startsWith('Taille')); by[keys[0]]?.sort((a, b) => (sizeOf(a) - sizeOf(b)) * (sort === 'big' ? -1 : 1)); }
+  $('.letters').hidden = !alpha;
+  $('#cat-list').innerHTML = keys.map(l => `<div class="group"${alpha ? ` id="l-${l === '#' ? 'num' : l}"` : ''}><h2>${esc(l)}</h2>${by[l].map(item).join('')}</div>`).join('')
     || '<p>Rien dans la liste. Essayez « Chercher sur Hugging Face ».</p>';
-  $$('[data-letter]').forEach(b => b.disabled = !by[b.dataset.letter]);
+  $$('[data-letter]').forEach(b => b.disabled = alpha && !by[b.dataset.letter]);
 }
 async function searchLive() {
   const q = $('#cat-q').value.trim(), out = $('#live');
@@ -204,7 +263,7 @@ function show(page) {
   const sec = page === 'nvidia' || page === 'amd' ? 'gpu' : page;
   $$('main>section').forEach(s => s.hidden = s.id !== sec);
   $('main').scrollTop = 0;
-  if (sec === 'gpu') { vendor = page; openRow = null; renderGpu(); } else if (sec === 'pc') renderPc(); else renderCatalog();
+  if (sec === 'gpu') { vendor = page; openRow = null; renderGpu(); } else if (sec === 'pc') renderPc(); else if (sec === 'compare') renderCompare(); else renderCatalog();
 }
 document.addEventListener('click', async e => {
   const t = e.target.closest('button,tr.row'); if (!t) return;
@@ -214,6 +273,8 @@ document.addEventListener('click', async e => {
   else if (d.copy) { await navigator.clipboard.writeText(d.copy); t.textContent = 'Copié'; setTimeout(() => t.textContent = 'Copier', 1500); }
   else if (d.use) { pcUse = d.use; const y = $('main').scrollTop; await renderPc(); $('main').scrollTop = y; }
   else if (d.tab) { bench.usage = d.tab; await renderGpu(); $(`[data-tab="${d.tab}"]`)?.focus(); }
+  else if (d.sort) clickSort(d.sort);
+  else if (d.prio) { const [id, v] = d.prio.split(':'); prio[id] = +v; store.set('prio', prio); const y = $('main').scrollTop; await (id === 'pc' ? renderPc() : renderGpu()); $('main').scrollTop = y; $(`[data-prio="${d.prio}"]`)?.focus(); }
   else if (d.letter) $(`#l-${d.letter === '#' ? 'num' : d.letter}`)?.scrollIntoView();
   else if (t.id === 'redetect') { PC = await invoke('detect_pc'); my = fromPc(); renderPc(); }
   else if (t.id === 'check') update(true);
@@ -224,7 +285,7 @@ document.addEventListener('input', e => { if (e.target.id === 'cat-q') drawCatal
 document.addEventListener('keydown', e => { if (e.target.id === 'cat-q' && e.key === 'Enter') searchLive(); });
 document.addEventListener('change', async e => {
   const t = e.target, form = t.closest('#pc-form,#bench-form');
-  if (t.id === 'cat-c' || t.id === 'cat-f') return drawCatalog();
+  if (['cat-c', 'cat-f', 'cat-s'].includes(t.id)) return drawCatalog();
   if (!form) return;
   const c = form.id === 'pc-form' ? my : bench, k = t.name;
   c[k] = t.type === 'checkbox' ? t.checked : k === 'ram_gb' ? +t.value : t.value || null;
@@ -242,7 +303,7 @@ document.addEventListener('change', async e => {
   [HW, PC] = await Promise.all([invoke('hardware_lists'), invoke('detect_pc')]);
   my = fromPc();
   const saved = store.get('pc'); if (saved?.sig === JSON.stringify(my)) my = saved.my; // le matériel n'a pas changé : on garde les corrections
-  Object.assign(bench, store.get('bench'));
+  Object.assign(bench, store.get('bench')); Object.assign(prio, store.get('prio'));
   $('#version').textContent = 'Version ' + await window.__TAURI__.app.getVersion();
   show('pc');
   update(false);

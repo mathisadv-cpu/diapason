@@ -13,6 +13,7 @@
     <div><b>Diapason</b><span>L'IA accordée à votre PC</span></div>
   </div>
   <button data-page="pc" aria-current="page">Mon PC</button>
+  <button data-page="compare">Comparer</button>
   <button data-page="nvidia">Cartes NVIDIA</button>
   <button data-page="amd">Cartes AMD</button>
   <button data-page="catalog">Toutes les IA, de A à Z</button>
@@ -20,10 +21,12 @@
 </nav>
 <main>
   <section id="pc"></section>
+  <section id="compare" hidden></section>
   <section id="gpu" hidden></section>
   <section id="catalog" hidden></section>
 </main>
 <aside id="update" class="toast" role="status" hidden></aside>
-<script src="app.js"></script>
+<script src="compare.js" defer></script>
+<script src="app.js" defer></script>
 </body>
 </html>

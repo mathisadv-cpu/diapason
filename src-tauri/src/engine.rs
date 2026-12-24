@@ -123,17 +123,32 @@ fn speed_factor(tps: f64, min: f64, good: f64) -> f64 {
     else { 0.68 * (tps / min).powf(1.3) }
 }
 
-/// Meilleure variante de chaque modèle pour cette machine, classées de la meilleure à la moins bonne.
-pub fn rank(rig: &Rig, usage: Usage) -> Vec<Pick> {
+/// Note de 0 à 100 selon l'arbitrage `balance` : 0 = l'intelligence d'abord, 0,5 = équilibre, 1 = la vitesse d'abord.
+/// Vers la vitesse, on exige jusqu'à 5 fois plus de débit et la qualité pèse moitié moins.
+fn score(quality: f64, tps: f64, (min, good): (f64, f64), balance: f64) -> f64 {
+    let k = 5f64.powf(balance * 2. - 1.);
+    100. * (quality / 100.).powf(1. - (balance - 0.5).max(0.)) * speed_factor(tps, min * k, good * k)
+}
+
+/// Classement au réglage équilibré.
+#[cfg(test)]
+pub fn rank(rig: &Rig, usage: Usage) -> Vec<Pick> { rank_with(rig, usage, 0.5, false) }
+
+/// Modèles classés du meilleur au moins bon : la meilleure variante de chacun, ou toutes avec `all`.
+pub fn rank_with(rig: &Rig, usage: Usage, balance: f64, all: bool) -> Vec<Pick> {
     let (ctx, min, good) = usage.needs();
-    let mut out: Vec<Pick> = MODELS.iter().filter_map(|m| {
-        m.quants.iter().filter_map(|q| {
+    let balance = balance.clamp(0., 1.);
+    let mut out: Vec<Pick> = MODELS.iter().flat_map(|m| {
+        let mut fits: Vec<_> = m.quants.iter().filter_map(|q| {
             let fit = [true, false].into_iter().filter(|&g| !g || rig.gpu.is_some())
                 .filter_map(|g| place(m, q, ctx, rig, g))
                 .max_by(|a, b| a.tps.total_cmp(&b.tps))?;
             let quality = m.scores[usage as usize] * quant_factor(&q.name);
-            Some((quality * speed_factor(fit.tps, min, good), quality, q, fit))
-        }).max_by(|a, b| a.0.total_cmp(&b.0)).map(|(score, quality, q, f)| {
+            Some((score(quality, fit.tps, (min, good), balance), quality, q, fit))
+        }).collect();
+        fits.sort_by(|a, b| b.0.total_cmp(&a.0));
+        if !all { fits.truncate(1); }
+        fits.into_iter().map(move |(score, quality, q, f)| {
             let download = q.gb + q.engram_gb;
             Pick {
                 id: m.id.clone(), name: m.name.clone(), publisher: m.publisher.clone(), summary: m.summary.clone(),
@@ -253,6 +268,28 @@ mod tests {
                 }
             }}
         }}}
+    }
+
+    #[test]
+    fn le_reglage_arbitre_entre_vitesse_et_intelligence() {
+        for (g, ram, k, c) in [("RTX 5090", 64., "DDR5", "r9-x3d"), ("RX 9070 XT", 32., "DDR4", "r9-am4"), ("RTX 4060", 16., "DDR5", "r5-am5"), ("GT 1030 GDDR5", 8., "DDR3", "i5-23")] {
+            let r = rig(g, ram, k, c, "nvme4");
+            for u in [Usage::Equilibre, Usage::Chat, Usage::Code, Usage::Taches] {
+                let top = [0., 0.1, 0.5, 0.9, 1.].map(|b| rank_with(&r, u, b, false).remove(0));
+                println!("{g} {u:?}: {}", top.iter().map(|p| format!("{} {} {:.0}t/s q{:.0}", p.name, p.quant, p.tps, p.quality)).collect::<Vec<_>>().join(" | "));
+                for w in top.windows(2) { assert!(w[1].tps >= w[0].tps * 0.999 && w[1].quality <= w[0].quality * 1.001, "{g} {u:?}"); }
+                assert!(top[4].tps > top[0].tps, "{g} {u:?} : le réglage ne change rien");
+            }
+        }
+    }
+
+    #[test]
+    fn toutes_les_versions_contiennent_la_meilleure() {
+        let r = rig("RX 9070 XT", 32., "DDR4", "r9-am4", "nvme4");
+        let (one, all) = (rank_with(&r, Usage::Equilibre, 0.5, false), rank_with(&r, Usage::Equilibre, 0.5, true));
+        assert!(all.len() > one.len());
+        assert_eq!((&one[0].id, &one[0].quant), (&all[0].id, &all[0].quant));
+        assert!(one.iter().all(|p| all.iter().any(|a| a.id == p.id && a.quant == p.quant)));
     }
 
     #[test]

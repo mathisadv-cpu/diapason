@@ -24,23 +24,39 @@ Ensuite, l'application se met à jour seule. À chaque démarrage, elle cherche 
 
 Diapason détecte la carte graphique, la RAM, le processeur et le disque, puis affiche l'IA la plus équilibrée, celle qui sait tout faire. Juste en dessous : la meilleure pour discuter, pour coder, pour créer des objets 3D et pour les tâches internes (résumer, trier, extraire, automatiser). Vous pouvez changer une valeur pour voir, par exemple, ce qu'apporterait plus de RAM.
 
-### 2. Cartes NVIDIA
+### 2. Comparer
+
+Certains veulent l'IA la plus intelligente, d'autres celle qui répond tout de suite. Un curseur va de l'intelligence à la vitesse : l'IA conseillée change à mesure que vous le déplacez.
+
+- Un graphique place chaque IA selon sa vitesse et son intelligence.
+- Le tableau se trie par vitesse, temps de réponse, intelligence, taille ou mémoire utilisée.
+- Vous pouvez fixer une vitesse ou une intelligence minimale, essayer une autre carte graphique, et mettre jusqu'à quatre IA face à face.
+
+![Le menu Comparer, avec le curseur entre intelligence et vitesse](docs/comparer.png)
+
+![Le graphique et le face-à-face](docs/face-a-face.png)
+
+### 3. Cartes NVIDIA
 
 Toutes les cartes, de la RTX 5090 à la GT 1030, chacune avec l'IA qui lui convient. Choisissez la RAM (DDR5, DDR4 ou DDR3), sa quantité, le processeur et le stockage : le tableau se recalcule.
 
 ![Tableau des cartes NVIDIA](docs/nvidia.png)
 
-### 3. Cartes AMD
+### 4. Cartes AMD
 
 La même chose, de la RX 9070 XT à la RX 550. Ici, l'onglet Modélisation 3D.
 
 ![Tableau des cartes AMD, onglet modélisation 3D](docs/amd-3d.png)
 
-### 4. Toutes les IA, de A à Z
+### 5. Toutes les IA, de A à Z
 
 Plus de 1 100 IA (texte, image, vidéo, voix, 3D...) avec leur lien de téléchargement et, pour celles de texte, une indication : tient-elle sur votre PC ? Il en paraît chaque jour, donc aucune liste n'est complète : un bouton cherche aussi en direct sur Hugging Face.
 
 ![Catalogue de A à Z](docs/catalogue.png)
+
+### Trier et choisir sa priorité
+
+Dans tous les tableaux, un clic sur un titre de colonne trie, un deuxième inverse l'ordre, un troisième revient à l'ordre de départ. La liste de A à Z se trie aussi par taille ou par éditeur. Dans Mon PC et les menus des cartes, le bouton **Priorité** (Intelligence, Équilibre, Vitesse) refait tous les conseils.
 
 ## Les mots à connaître
 
@@ -57,7 +73,8 @@ Plus de 1 100 IA (texte, image, vidéo, voix, 3D...) avec leur lien de télécha
 - **Mémoire** : tailles réelles des fichiers GGUF publiés sur Hugging Face, plus le contexte, moins ce que Windows occupe.
 - **Vitesse** : estimée d'après la bande passante de la carte et de la RAM, plafonnée par le processeur. Les tests automatiques comparent le calcul à sept débits relevés par des utilisateurs de llama.cpp (tolérance d'un facteur 1,6).
 - **Stockage** : il sert au chargement. Certains modèles (Qwen4, Qwen 3.8 Flash Next) lisent aussi une table annexe sur le SSD pendant la réponse. L'option « Autoriser le NVMe à compléter la RAM » permet de faire déborder les modèles à experts sur le NVMe.
-- **Qualité** : note éditoriale de 0 à 100 par usage, inspirée de tests publics (Artificial Analysis, fiches des éditeurs), réduite selon la compression. Ce n'est pas une mesure officielle.
+- **Intelligence** : note éditoriale de 0 à 100 par usage, inspirée de tests publics (Artificial Analysis, fiches des éditeurs), réduite selon la compression. Ce n'est pas une mesure officielle.
+- **Priorité** : au réglage équilibré, chaque usage a un débit confortable (28 jetons/s pour l'usage général). Vers la vitesse, ce seuil monte jusqu'à 5 fois plus haut ; vers l'intelligence, il descend d'autant.
 - **3D** : VRAM annoncée par les éditeurs dans leurs dépôts.
 
 ## Développer

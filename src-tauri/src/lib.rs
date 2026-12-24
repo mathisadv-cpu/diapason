@@ -26,7 +26,11 @@ struct Config {
     cores: Option<u32>,
     storage: String,
     stream: bool,
+    /// 0 = intelligence d'abord, 1 = vitesse d'abord.
+    #[serde(default = "half")]
+    balance: f64,
 }
+fn half() -> f64 { 0.5 }
 
 fn resolve_gpu(name: &str, vram: Option<f64>) -> Option<Gpu> {
     let all = [Vendor::Nvidia, Vendor::Amd, Vendor::Intel].into_iter().flat_map(hardware::gpus);
@@ -42,6 +46,7 @@ fn resolve_gpu(name: &str, vram: Option<f64>) -> Option<Gpu> {
 }
 
 impl Config {
+    fn gpu(&self) -> Option<Gpu> { self.gpu.as_deref().filter(|n| !n.is_empty()).and_then(|n| resolve_gpu(n, self.gpu_vram)) }
     fn rig(&self, gpu: Option<Gpu>) -> Rig {
         let cpu_name = self.cpu_name.as_deref().unwrap_or("");
         let cap = self.cpu_id.as_deref().and_then(hardware::cpu).map(|c| c.cap)
@@ -73,20 +78,35 @@ fn detect_pc() -> detect::Detected { detect::detect() }
 
 #[tauri::command(async)]
 fn advise(config: Config) -> Advice {
-    let gpu = config.gpu.as_deref().filter(|n| !n.is_empty()).and_then(|n| resolve_gpu(n, config.gpu_vram));
+    let gpu = config.gpu();
     let rig = config.rig(gpu.clone());
-    Advice { gpu, equilibre: engine::rank(&rig, Usage::Equilibre), chat: engine::rank(&rig, Usage::Chat), code: engine::rank(&rig, Usage::Code),
-        taches: engine::rank(&rig, Usage::Taches), trois_d: engine::rank_3d(&rig) }
+    let rank = |u| engine::rank_with(&rig, u, config.balance, false);
+    Advice { gpu, equilibre: rank(Usage::Equilibre), chat: rank(Usage::Chat), code: rank(Usage::Code),
+        taches: rank(Usage::Taches), trois_d: engine::rank_3d(&rig) }
+}
+
+fn usage_of(s: &str) -> Usage {
+    match s { "chat" => Usage::Chat, "code" | "3d" => Usage::Code, "taches" => Usage::Taches, _ => Usage::Equilibre }
+}
+
+#[derive(Serialize)]
+struct Comparison { gpu: Option<Gpu>, picks: Vec<Pick> }
+
+/// Tous les modèles qui tiennent sur une machine ; `all` détaille chaque version compressée.
+#[tauri::command(async)]
+fn compare(config: Config, usage: String, all: bool) -> Comparison {
+    let gpu = config.gpu();
+    Comparison { picks: engine::rank_with(&config.rig(gpu.clone()), usage_of(&usage), config.balance, all), gpu }
 }
 
 /// Une ligne par carte. `usage` vaut "3d" ou un usage texte ; en 3D, `picks` contient l'assistant de code pour Blender.
 #[tauri::command(async)]
 fn gpu_table(vendor: String, usage: String, config: Config) -> Vec<Row> {
     let v = if vendor == "amd" { Vendor::Amd } else { Vendor::Nvidia };
-    let u = match usage.as_str() { "chat" => Usage::Chat, "code" | "3d" => Usage::Code, "taches" => Usage::Taches, _ => Usage::Equilibre };
+    let u = usage_of(&usage);
     hardware::gpus(v).into_iter().map(|gpu| {
         let rig = config.rig(Some(gpu.clone()));
-        let mut picks = engine::rank(&rig, u);
+        let mut picks = engine::rank_with(&rig, u, config.balance, false);
         picks.truncate(4);
         Row { gpu, picks, trois_d: if usage == "3d" { engine::rank_3d(&rig) } else { vec![] } }
     }).collect()
@@ -137,7 +157,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Pending::default())
-        .invoke_handler(tauri::generate_handler![hardware_lists, detect_pc, advise, gpu_table, catalog, open_link, fetch_update, apply_update])
+        .invoke_handler(tauri::generate_handler![hardware_lists, detect_pc, advise, compare, gpu_table, catalog, open_link, fetch_update, apply_update])
         .run(tauri::generate_context!())
         .expect("impossible de démarrer Diapason");
 }
