@@ -56,6 +56,14 @@ M = [
  ("lfm3-1.7b","LFM3 1.7B","Liquid AI","LiquidAI/LFM3-1.7B","bartowski/LFM3-1.7B-GGUF","lfm3:1.7b",1.7,1,.06,False,[38,37,34,43],"Minuscule et vif, bon pour les tâches simples."),
  ("lfm2.5-24b","LFM2.5 24B A2B","Liquid AI","LiquidAI/LFM2.5-24B-A2B","unsloth/LFM2.5-24B-A2B-GGUF","lfm2.5:24b",24.0,2/24,.2,False,[47,49,41,51],"Ultra rapide, y compris sans carte graphique."),
 ]
+# Moyenne (%) sur les 8 tests d'agents de l'étude OpenJarvis (arXiv 2605.17172, tableau 5).
+OPENJARVIS = {"qwen3.5-9b": 67.4, "qwen3.5-122b": 80.3, "gemma-4-e4b": 50.1, "gemma-4-26b": 75.1}
+
+def jarvis_score(id_, q):
+    """Note OpenJarvis : les résultats de l'étude ramenés à notre échelle, sinon une estimation (tâches et outils d'abord)."""
+    if id_ in OPENJARVIS: return round(OPENJARVIS[id_] * .795 + 6.2)
+    return round(q[3] * .6 + q[2] * .2 + q[0] * .2)
+
 KEEP = ["IQ2_S","IQ2_M","Q2_K_XL","Q2_K","IQ3_XXS","IQ3_S","Q3_K_M","Q3_K_XL","IQ4_XS","Q4_K_M","Q4_K_XL","Q5_K_M","Q5_K_XL","Q6_K","Q6_K_XL","Q8_0"]
 
 def model(row):
@@ -83,7 +91,7 @@ def model(row):
     lic = (card.get("cardData") or {}).get("license") or "?"
     if lic == "other": lic = (card.get("cardData") or {}).get("license_name") or "licence spécifique"
     return dict(id=id_, name=name, publisher=pub, repo=repo, gguf=gguf, ollama=oll, params_b=par, active=round(act,4),
-                kv_gb_8k=kv, vision=vis, license=lic, scores=q, summary=desc, quants=out)
+                kv_gb_8k=kv, vision=vis, license=lic, scores=q+[jarvis_score(id_, q)], openjarvis=OPENJARVIS.get(id_), summary=desc, quants=out)
 
 BAD = re.compile(r"uncens|ablit|heretic|oblit|unbound|nsfw|porn|hentai|erot|jailbreak|unfilter|roleplay|girl|waifu|xxx|steering|gguf|gptq|awq|nvfp4|mxfp|fp8|bf16|int4|int8|4bit|8bit|mlx|onnx|exl|openvino|quant|lora|tiny-random|-test|dummy|fork|clone", re.I)
 CATS = [("text-generation","Texte",260),("image-text-to-text","Texte + image",160),("any-to-any","Multimodal",40),("text-to-image","Image",120),

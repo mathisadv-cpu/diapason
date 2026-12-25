@@ -10,7 +10,11 @@ pub struct Quant { pub name: String, pub gb: f64, pub engram_gb: f64, pub sharde
 pub struct Model {
     pub id: String, pub name: String, pub publisher: String, pub repo: String, pub gguf: String, pub ollama: Option<String>,
     pub params_b: f64, pub active: f64, pub kv_gb_8k: f64, pub vision: bool, pub license: String,
-    pub scores: [f64; 4], pub summary: String, pub quants: Vec<Quant>,
+    /// Notes par usage, dans l'ordre de `Usage`.
+    pub scores: [f64; 5],
+    /// Moyenne obtenue dans l'étude OpenJarvis, si le modèle y figure.
+    pub openjarvis: Option<f64>,
+    pub summary: String, pub quants: Vec<Quant>,
 }
 
 pub static MODELS: LazyLock<Vec<Model>> =
@@ -18,7 +22,7 @@ pub static MODELS: LazyLock<Vec<Model>> =
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
-pub enum Usage { Equilibre, Chat, Code, Taches }
+pub enum Usage { Equilibre, Chat, Code, Taches, Jarvis }
 
 impl Usage {
     /// (contexte en milliers de jetons, débit minimal, débit confortable) en jetons/s.
@@ -28,6 +32,8 @@ impl Usage {
             Usage::Chat => (8., 7., 22.),
             Usage::Code => (32., 12., 40.),
             Usage::Taches => (16., 6., 20.),
+            // Un agent enchaîne plusieurs appels d'outils par demande et relit de longs textes (32k dans l'étude OpenJarvis).
+            Usage::Jarvis => (32., 10., 35.),
         }
     }
 }
@@ -50,7 +56,7 @@ pub struct Pick {
     pub quant: String, pub download_gb: f64,
     pub vram_gb: f64, pub ram_gb: f64, pub disk_gb: f64,
     pub tps: f64, pub load_s: f64, pub context_k: f64,
-    pub quality: f64, pub score: f64,
+    pub quality: f64, pub score: f64, pub openjarvis: Option<f64>,
     /// "gpu", "mixte", "cpu" ou "disque"
     pub place: &'static str,
     /// Rôle du stockage pendant la génération : "chargement", "engram" ou "continu".
@@ -154,7 +160,7 @@ pub fn rank_with(rig: &Rig, usage: Usage, balance: f64, all: bool) -> Vec<Pick> 
                 id: m.id.clone(), name: m.name.clone(), publisher: m.publisher.clone(), summary: m.summary.clone(),
                 license: m.license.clone(), vision: m.vision, quant: q.name.clone(), download_gb: download,
                 vram_gb: f.vram, ram_gb: f.ram, disk_gb: f.disk, tps: f.tps, context_k: ctx,
-                load_s: (q.gb / rig.storage.read).max(0.5), quality, score,
+                load_s: (q.gb / rig.storage.read).max(0.5), quality, score, openjarvis: m.openjarvis,
                 place: if f.disk_role == "continu" { "disque" } else if f.vram <= 0. { "cpu" }
                     else if f.all_gpu { "gpu" } else { "mixte" },
                 disk_role: f.disk_role,
@@ -257,7 +263,7 @@ mod tests {
         for v in [Vendor::Nvidia, Vendor::Amd] { for g in gpus(v) { for (kind, c) in [("DDR3", "i5-23"), ("DDR4", "r5-am4"), ("DDR5", "r9-x3d")] {
             for ram in [8., 16., 32., 64., 128.] { for disk in ["nvme4", "sata", "hdd"] {
                 let r = rig(&g.name, ram, kind, c, disk);
-                for u in [Usage::Equilibre, Usage::Chat, Usage::Code, Usage::Taches] {
+                for u in [Usage::Equilibre, Usage::Chat, Usage::Code, Usage::Taches, Usage::Jarvis] {
                     let p = rank(&r, u);
                     assert!(!p.is_empty(), "{} {ram}", g.name);
                     for x in &p {
@@ -274,7 +280,7 @@ mod tests {
     fn le_reglage_arbitre_entre_vitesse_et_intelligence() {
         for (g, ram, k, c) in [("RTX 5090", 64., "DDR5", "r9-x3d"), ("RX 9070 XT", 32., "DDR4", "r9-am4"), ("RTX 4060", 16., "DDR5", "r5-am5"), ("GT 1030 GDDR5", 8., "DDR3", "i5-23")] {
             let r = rig(g, ram, k, c, "nvme4");
-            for u in [Usage::Equilibre, Usage::Chat, Usage::Code, Usage::Taches] {
+            for u in [Usage::Equilibre, Usage::Chat, Usage::Code, Usage::Taches, Usage::Jarvis] {
                 let top = [0., 0.1, 0.5, 0.9, 1.].map(|b| rank_with(&r, u, b, false).remove(0));
                 println!("{g} {u:?}: {}", top.iter().map(|p| format!("{} {} {:.0}t/s q{:.0}", p.name, p.quant, p.tps, p.quality)).collect::<Vec<_>>().join(" | "));
                 for w in top.windows(2) { assert!(w[1].tps >= w[0].tps * 0.999 && w[1].quality <= w[0].quality * 1.001, "{g} {u:?}"); }
@@ -328,7 +334,7 @@ mod tests {
             ("GT 1030 GDDR5", 8., "DDR3", "i5-23"), ("GT 1030 DDR4", 32., "DDR4", "r5-am4"), ("RX 580 8 Go", 16., "DDR4", "r5-am4"), ("RX 550 2 Go", 8., "DDR3", "fx"), ("RX 7900 XTX", 128., "DDR5", "r9-x3d")] {
             let r = rig(g, ram, k, c, "nvme4");
             println!("\n## {g} {ram} {k}");
-            for u in [Usage::Equilibre, Usage::Chat, Usage::Code, Usage::Taches] {
+            for u in [Usage::Equilibre, Usage::Chat, Usage::Code, Usage::Taches, Usage::Jarvis] {
                 let p = rank(&r, u);
                 println!("{u:?}: {}", p.iter().take(3).map(|x| format!("{} {} {:.0}t/s {} {}", x.name, x.quant, x.tps, x.place, x.disk_role)).collect::<Vec<_>>().join(" | "));
             }

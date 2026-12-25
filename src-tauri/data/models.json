@@ -15,8 +15,10 @@
    86,
    90,
    92,
-   86
+   86,
+   87
   ],
+  "openjarvis": null,
   "summary": "Très grand modèle à experts, réservé aux PC avec énormément de RAM. Excellent en code.",
   "quants": [
    {
@@ -85,8 +87,10 @@
    92,
    91,
    88,
-   93
+   93,
+   92
   ],
+  "openjarvis": null,
   "summary": "Le plus complet de la liste pour un PC de bureau. Demande beaucoup de RAM.",
   "quants": [
    {
@@ -131,8 +135,10 @@
    88,
    86,
    89,
-   91
+   91,
+   90
   ],
+  "openjarvis": null,
   "summary": "Modèle dense de premier plan. Idéal quand il tient entièrement dans la carte graphique.",
   "quants": [
    {
@@ -213,8 +219,10 @@
    85,
    86,
    85,
+   84,
    84
   ],
+  "openjarvis": null,
   "summary": "Grand modèle à experts dont une partie se lit directement sur le SSD.",
   "quants": [
    {
@@ -283,8 +291,10 @@
    82,
    81,
    81,
-   84
+   84,
+   83
   ],
+  "openjarvis": null,
   "summary": "Très rapide même à cheval sur la RAM. Une partie du modèle se lit sur le SSD.",
   "quants": [
    {
@@ -389,8 +399,10 @@
    75,
    77,
    72,
-   78
+   78,
+   76
   ],
+  "openjarvis": null,
   "summary": "Polyvalent, bon avec les images et l'usage d'outils.",
   "quants": [
    {
@@ -447,8 +459,10 @@
    76,
    78,
    75,
-   78
+   78,
+   77
   ],
+  "openjarvis": null,
   "summary": "Dense et régulier, à l'aise partout.",
   "quants": [
    {
@@ -547,8 +561,10 @@
    74,
    71,
    80,
-   75
+   75,
+   76
   ],
+  "openjarvis": null,
   "summary": "Dense, orienté développement logiciel.",
   "quants": [
    {
@@ -629,8 +645,10 @@
    75,
    73,
    78,
-   75
+   75,
+   76
   ],
+  "openjarvis": null,
   "summary": "Grand modèle à experts, solide en code.",
   "quants": [
    {
@@ -711,8 +729,10 @@
    64,
    60,
    77,
-   66
+   66,
+   68
   ],
+  "openjarvis": null,
   "summary": "Spécialisé dans le code agentique, rapide.",
   "quants": [
    {
@@ -763,8 +783,10 @@
    70,
    74,
    68,
+   70,
    70
   ],
+  "openjarvis": 80.3,
   "summary": "Grand modèle polyvalent de la génération précédente.",
   "quants": [
    {
@@ -869,8 +891,10 @@
    69,
    71,
    70,
+   70,
    70
   ],
+  "openjarvis": null,
   "summary": "Dense, génération précédente.",
   "quants": [
    {
@@ -969,8 +993,10 @@
    66,
    68,
    66,
-   68
+   68,
+   67
   ],
+  "openjarvis": null,
   "summary": "Modèle à experts rapide, génération précédente.",
   "quants": [
    {
@@ -1075,8 +1101,10 @@
    68,
    78,
    62,
+   66,
    66
   ],
+  "openjarvis": null,
   "summary": "Très agréable en conversation et en rédaction.",
   "quants": [
    {
@@ -1175,8 +1203,10 @@
    63,
    73,
    57,
-   62
+   62,
+   66
   ],
+  "openjarvis": 75.1,
   "summary": "Bonne conversation, rapide grâce à ses experts.",
   "quants": [
    {
@@ -1281,8 +1311,10 @@
    57,
    67,
    53,
-   57
+   57,
+   56
   ],
+  "openjarvis": null,
   "summary": "Bon compagnon de discussion pour 12 Go de VRAM.",
   "quants": [
    {
@@ -1381,8 +1413,10 @@
    45,
    54,
    38,
+   46,
    46
   ],
+  "openjarvis": 50.1,
   "summary": "Petit modèle conversationnel, comprend images et son.",
   "quants": [
    {
@@ -1481,8 +1515,10 @@
    37,
    45,
    29,
-   38
+   38,
+   36
   ],
+  "openjarvis": null,
   "summary": "Très léger, pour les PC modestes.",
   "quants": [
    {
@@ -1581,8 +1617,10 @@
    66,
    67,
    63,
-   66
+   66,
+   65
   ],
+  "openjarvis": null,
   "summary": "Raisonnement solide, demande beaucoup de RAM.",
   "quants": [
    {
@@ -1651,8 +1689,10 @@
    55,
    56,
    54,
-   57
+   57,
+   56
   ],
+  "openjarvis": null,
   "summary": "Très rapide, tient dans 16 Go de VRAM.",
   "quants": [
    {
@@ -1721,8 +1761,10 @@
    52,
    50,
    65,
-   55
+   55,
+   56
   ],
+  "openjarvis": null,
   "summary": "Conçu pour les agents de code.",
   "quants": [
    {
@@ -1827,8 +1869,10 @@
    60,
    56,
    69,
-   60
+   60,
+   62
   ],
+  "openjarvis": null,
   "summary": "Spécialiste du code à experts.",
   "quants": [
    {
@@ -1939,8 +1983,10 @@
    58,
    58,
    62,
+   60,
    60
   ],
+  "openjarvis": null,
   "summary": "Modèle à experts correct en code et outils.",
   "quants": [
    {
@@ -2045,8 +2091,10 @@
    60,
    58,
    60,
-   65
+   65,
+   63
   ],
+  "openjarvis": null,
   "summary": "Pensé pour les tâches d'entreprise : extraction, résumé, outils.",
   "quants": [
    {
@@ -2133,8 +2181,10 @@
    51,
    48,
    50,
-   57
+   57,
+   54
   ],
+  "openjarvis": null,
   "summary": "Fiable pour l'extraction et l'appel d'outils.",
   "quants": [
    {
@@ -2215,8 +2265,10 @@
    39,
    39,
    38,
-   44
+   44,
+   42
   ],
+  "openjarvis": null,
   "summary": "Petites tâches automatiques sur PC modeste.",
   "quants": [
    {
@@ -2297,8 +2349,10 @@
    57,
    60,
    55,
-   58
+   58,
+   60
   ],
+  "openjarvis": 67.4,
   "summary": "La valeur sûre pour 8 Go de VRAM.",
   "quants": [
    {
@@ -2397,8 +2451,10 @@
    47,
    50,
    45,
-   49
+   49,
+   48
   ],
+  "openjarvis": null,
   "summary": "Étonnamment capable pour 4 Go de VRAM.",
   "quants": [
    {
@@ -2497,8 +2553,10 @@
    34,
    37,
    28,
-   36
+   36,
+   34
   ],
+  "openjarvis": null,
   "summary": "Pour 2 Go de VRAM ou un vieux processeur.",
   "quants": [
    {
@@ -2597,8 +2655,10 @@
    20,
    22,
    14,
-   22
+   22,
+   20
   ],
+  "openjarvis": null,
   "summary": "Le minimum vital, fonctionne partout.",
   "quants": [
    {
@@ -2697,8 +2757,10 @@
    44,
    43,
    40,
-   47
+   47,
+   45
   ],
+  "openjarvis": null,
   "summary": "Petit modèle économe en mémoire.",
   "quants": [
    {
@@ -2797,8 +2859,10 @@
    48,
    43,
    57,
-   51
+   51,
+   52
   ],
+  "openjarvis": null,
   "summary": "Petit modèle très orienté code et agents. Notes surtout annoncées par l'éditeur.",
   "quants": [
    {
@@ -2837,8 +2901,10 @@
    38,
    37,
    34,
-   43
+   43,
+   40
   ],
+  "openjarvis": null,
   "summary": "Minuscule et vif, bon pour les tâches simples.",
   "quants": [
    {
@@ -2913,8 +2979,10 @@
    47,
    49,
    41,
-   51
+   51,
+   48
   ],
+  "openjarvis": null,
   "summary": "Ultra rapide, y compris sans carte graphique.",
   "quants": [
    {

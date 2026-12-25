@@ -62,7 +62,7 @@ impl Config {
 }
 
 #[derive(Serialize)]
-struct Advice { gpu: Option<Gpu>, equilibre: Vec<Pick>, chat: Vec<Pick>, code: Vec<Pick>, taches: Vec<Pick>, trois_d: Vec<Pick3d> }
+struct Advice { gpu: Option<Gpu>, equilibre: Vec<Pick>, chat: Vec<Pick>, code: Vec<Pick>, taches: Vec<Pick>, jarvis: Vec<Pick>, trois_d: Vec<Pick3d> }
 
 #[derive(Serialize)]
 struct Row { gpu: Gpu, picks: Vec<Pick>, trois_d: Vec<Pick3d> }
@@ -82,11 +82,11 @@ fn advise(config: Config) -> Advice {
     let rig = config.rig(gpu.clone());
     let rank = |u| engine::rank_with(&rig, u, config.balance, false);
     Advice { gpu, equilibre: rank(Usage::Equilibre), chat: rank(Usage::Chat), code: rank(Usage::Code),
-        taches: rank(Usage::Taches), trois_d: engine::rank_3d(&rig) }
+        taches: rank(Usage::Taches), jarvis: rank(Usage::Jarvis), trois_d: engine::rank_3d(&rig) }
 }
 
 fn usage_of(s: &str) -> Usage {
-    match s { "chat" => Usage::Chat, "code" | "3d" => Usage::Code, "taches" => Usage::Taches, _ => Usage::Equilibre }
+    match s { "chat" => Usage::Chat, "code" | "3d" => Usage::Code, "taches" => Usage::Taches, "jarvis" => Usage::Jarvis, _ => Usage::Equilibre }
 }
 
 #[derive(Serialize)]

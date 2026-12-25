@@ -24,6 +24,12 @@ Ensuite, l'application se met à jour seule. À chaque démarrage, elle cherche 
 
 Diapason détecte la carte graphique, la RAM, le processeur et le disque, puis affiche l'IA la plus équilibrée, celle qui sait tout faire. Juste en dessous : la meilleure pour discuter, pour coder, pour créer des objets 3D et pour les tâches internes (résumer, trier, extraire, automatiser). Vous pouvez changer une valeur pour voir, par exemple, ce qu'apporterait plus de RAM.
 
+### L'usage OpenJarvis
+
+[OpenJarvis](https://github.com/open-jarvis/OpenJarvis) est l'assistant personnel local de Stanford : il enchaîne des actions avec des outils (mails, agenda, recherche, fichiers). Mon PC, Comparer et les menus des cartes ont un usage **OpenJarvis** qui désigne l'IA au meilleur rapport intelligence / vitesse pour ce travail, avec les deux commandes à copier pour la télécharger et lancer l'assistant.
+
+![Le conseil pour OpenJarvis](docs/openjarvis.png)
+
 ### 2. Comparer
 
 Certains veulent l'IA la plus intelligente, d'autres celle qui répond tout de suite. Un curseur va de l'intelligence à la vitesse : l'IA conseillée change à mesure que vous le déplacez.
@@ -74,6 +80,8 @@ Dans tous les tableaux, un clic sur un titre de colonne trie, un deuxième inver
 - **Vitesse** : estimée d'après la bande passante de la carte et de la RAM, plafonnée par le processeur. Les tests automatiques comparent le calcul à sept débits relevés par des utilisateurs de llama.cpp (tolérance d'un facteur 1,6).
 - **Stockage** : il sert au chargement. Certains modèles (Qwen4, Qwen 3.8 Flash Next) lisent aussi une table annexe sur le SSD pendant la réponse. L'option « Autoriser le NVMe à compléter la RAM » permet de faire déborder les modèles à experts sur le NVMe.
 - **Intelligence** : note éditoriale de 0 à 100 par usage, inspirée de tests publics (Artificial Analysis, fiches des éditeurs), réduite selon la compression. Ce n'est pas une mesure officielle.
+- **OpenJarvis** : calculé avec 32 000 jetons de contexte et un débit confortable de 35 jetons/s, car un agent relit beaucoup de texte et fait plusieurs appels par demande. La note vient de l'[étude OpenJarvis](https://arxiv.org/abs/2605.17172) (moyenne sur 8 tests d'agents, ramenée à notre échelle) pour les quatre modèles de la liste qui y figurent : Qwen 3.5 9B et 122B, Gemma 4 E4B et 26B. Pour les autres, elle est estimée à 60 % sur les tâches internes, 20 % sur le code et 20 % sur l'usage équilibré.
+- **Note globale** : l'intelligence multipliée par un coefficient de vitesse qui plafonne une fois le débit confortable atteint. Une simple division donnerait toujours gagnante la plus petite IA.
 - **Priorité** : au réglage équilibré, chaque usage a un débit confortable (28 jetons/s pour l'usage général). Vers la vitesse, ce seuil monte jusqu'à 5 fois plus haut ; vers l'intelligence, il descend d'autant.
 - **3D** : VRAM annoncée par les éditeurs dans leurs dépôts.
 

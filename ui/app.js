@@ -7,7 +7,8 @@ const nf = (n, d = 0) => Number(n).toLocaleString('fr-FR', { maximumFractionDigi
 const go = n => nf(n, n < 10 ? 1 : 0) + ' Go';
 
 const USES = [['equilibre', 'Équilibrée', 'Capable de tout faire'], ['chat', 'Discussion', 'Parler comme avec ChatGPT'], ['code', 'Code', 'Programmer, corriger, expliquer'],
-  ['3d', 'Modélisation 3D', 'Créer des objets 3D'], ['taches', 'Tâches internes', 'Résumer, trier, extraire, automatiser']];
+  ['3d', 'Modélisation 3D', 'Créer des objets 3D'], ['taches', 'Tâches internes', 'Résumer, trier, extraire, automatiser'],
+  ['jarvis', 'OpenJarvis', 'Faire tourner l\'assistant personnel OpenJarvis, qui enchaîne des actions avec des outils']];
 const PLACES = { gpu: ['Carte graphique', '--gpu'], mixte: ['Carte + RAM', '--ram'], cpu: ['Processeur + RAM', '--ram'], disque: ['Carte + RAM + NVMe', '--disk'] };
 const RAMS = [4, 8, 12, 16, 24, 32, 48, 64, 96, 128, 192, 256];
 const DEFAULT_CPU = { DDR5: 'r5-am5', DDR4: 'r5-am4', DDR3: 'i5-4' };
@@ -34,6 +35,16 @@ function diskText(p, storage) {
 const commands = p => `<div class="cmds">
   <div class="cmd"><span>llama.cpp</span><code>${esc(p.cmd_llama)}</code><button class="btn" data-copy="${esc(p.cmd_llama)}">Copier</button></div>
   ${p.cmd_ollama ? `<div class="cmd"><span>Ollama</span><code>${esc(p.cmd_ollama)}</code><button class="btn" data-copy="${esc(p.cmd_ollama)}">Copier</button></div>` : ''}</div>`;
+/** Mode d'emploi pour brancher le modèle conseillé sur OpenJarvis. Sans version Ollama, on passe par llama.cpp. */
+function jarvisGuide(p) {
+  const id = p.cmd_ollama?.replace('ollama run ', ''), ctx = p.context_k * 1024;
+  const steps = id ? [['Télécharger', `ollama pull ${id}`], ['Lancer', `jarvis chat -e ollama -m ${id} --num-ctx ${ctx}`]]
+    : [['Démarrer', p.cmd_llama], ['Lancer', `jarvis chat -e llamacpp -m ${p.cmd_llama.split(' ')[2]}`]];
+  return `<div class="jarvis"><h3>Utiliser ${esc(p.name)} dans OpenJarvis</h3>
+    <p>Installez <button class="link" data-url="https://github.com/open-jarvis/OpenJarvis#installation">OpenJarvis</button>${id ? '' : ' et <button class="link" data-url="https://github.com/ggml-org/llama.cpp/releases">llama.cpp</button>'}, puis lancez ces deux commandes${id ? '' : ', chacune dans son terminal'}.</p>
+    <div class="cmds">${steps.map(([n, c]) => `<div class="cmd"><span>${n}</span><code>${esc(c)}</code><button class="btn" data-copy="${esc(c)}">Copier</button></div>`).join('')}</div>
+    <p class="note">${p.openjarvis ? `Modèle testé dans l'étude OpenJarvis de Stanford : ${nf(p.openjarvis, 1)} % en moyenne sur 8 tests d'agents, avant compression.` : "Ce modèle n'est pas dans l'étude OpenJarvis de Stanford : sa note est estimée d'après ses résultats en tâches, code et usage général."}</p></div>`;
+}
 const place = p => `<span class="place" style="--c:var(${PLACES[p.place][1]})">${PLACES[p.place][0]}</span>`;
 const speed = p => p.tps < 6 ? `<span style="color:var(--bad)">${nf(p.tps, 1)} jetons/s</span>` : `${nf(p.tps)} jetons/s`;
 
@@ -55,7 +66,7 @@ const PLACE_ORDER = ['gpu', 'mixte', 'disque', 'cpu'];
 /** clé : [titre, valeur à trier, premier sens (1 = croissant), colonne de nombres] */
 const PICK_COLS = {
   rank: ['Rang', p => p.rank, 1, 1], name: ['IA', p => p.name, 1], quality: ['Intelligence', p => p.quality, -1, 1], tps: ['Vitesse', p => p.tps, -1, 1],
-  time: ['300 mots en', p => 1 / p.tps, 1, 1], score: ['Note au réglage', p => p.score, -1, 1], place: ['Où elle tourne', p => PLACE_ORDER.indexOf(p.place), 1],
+  time: ['300 mots en', p => 1 / p.tps, 1, 1], score: ['Note globale', p => p.score, -1, 1], place: ['Où elle tourne', p => PLACE_ORDER.indexOf(p.place), 1],
   disk: ['Stockage', p => p.disk_role, 1], size: ['Taille', p => p.download_gb, 1, 1],
 };
 const PICK3_COLS = { rank: ['Rang', p => p.rank, 1, 1], name: ['IA', p => p.name, 1], mode: ['Mode', p => p.mode, 1], output: ['Résultat', p => p.output, 1], vram: ['VRAM demandée', p => p.vram_need, 1, 1] };
@@ -124,8 +135,10 @@ async function renderPc() {
         <p>En ligne de commande, avec <button class="link" data-url="https://github.com/ggml-org/llama.cpp/releases">llama.cpp</button> ou <button class="link" data-url="https://ollama.com/download">Ollama</button> à jour :</p><br>${commands(top)}</details></article>` : '<p>Aucun modèle ne tient dans cette configuration.</p>'}
     <div class="uses">${USES.map(([id, n, d]) => { const p = a[id === '3d' ? 'trois_d' : id][0];
       return `<button class="use" data-use="${id}" aria-pressed="${id === pcUse}"><span>${n}</span><b>${esc(p?.name ?? 'Pas assez de mémoire')}</b><span>${p ? (id === '3d' ? esc(p.mode) : speed(p)) : d}</span></button>`; }).join('')}</div>
-    <div class="head"><h2>Classement : ${USES.find(u => u[0] === pcUse)[1].toLowerCase()}</h2><p>${USES.find(u => u[0] === pcUse)[2]}.</p></div>
+    <div class="head"><h2>Classement : ${pcUse === 'jarvis' ? 'OpenJarvis' : USES.find(u => u[0] === pcUse)[1].toLowerCase()}</h2><p>${USES.find(u => u[0] === pcUse)[2]}.</p></div>
+    ${pcUse === 'jarvis' && a.jarvis[0] ? jarvisGuide(a.jarvis[0]) : ''}
     <div id="pc-rank"></div>
+    <p class="note">La note globale réunit l'intelligence et la vitesse, selon la priorité choisie : c'est elle qui fait le classement.</p>
     <p class="note">Les vitesses sont des estimations calculées depuis les caractéristiques du matériel, à ±50 % près. Un jeton vaut environ trois quarts de mot : dès 10 jetons/s, la réponse arrive plus vite qu'on ne lit. L'intelligence est une note indicative inspirée de tests publics.</p>`;
   drawRank();
 }
@@ -133,8 +146,8 @@ function drawRank() {
   const list = advice[pcUse === '3d' ? 'trois_d' : pcUse].map((p, i) => ({ ...p, rank: i + 1 }));
   $('#pc-rank').innerHTML = pcUse === '3d' ? table3d(sorted('pc3', list, PICK3_COLS), advice.code[0]) : tableText(sorted('pc', list, PICK_COLS));
 }
-const tableText = l => `<div class="wrap"><table><thead><tr>${['rank', 'name', 'quality', 'tps', 'place', 'disk', 'size'].map(k => th('pc', k)).join('')}<th></th></tr></thead><tbody>
-  ${l.map(p => `<tr><td class="n">${p.rank}</td><td><strong>${esc(p.name)}</strong><small>${esc(p.publisher)}, ${esc(p.quant.replace('UD-', ''))}, licence ${esc(p.license)}</small></td><td class="n">${nf(p.quality)}</td><td class="n">${speed(p)}</td><td>${place(p)}</td><td>${diskText(p, my.storage)[0]}</td><td class="n">${go(p.download_gb)}</td><td><button class="link" data-url="${esc(p.url)}">Télécharger</button></td></tr>`).join('')}</tbody></table></div>`;
+const tableText = l => `<div class="wrap"><table><thead><tr>${['rank', 'name', 'quality', 'tps', 'score', 'place', 'disk', 'size'].map(k => th('pc', k)).join('')}<th></th></tr></thead><tbody>
+  ${l.map(p => `<tr><td class="n">${p.rank}</td><td><strong>${esc(p.name)}</strong><small>${esc(p.publisher)}, ${esc(p.quant.replace('UD-', ''))}, licence ${esc(p.license)}</small></td><td class="n">${nf(p.quality)}</td><td class="n">${speed(p)}</td><td class="n">${nf(p.score)}</td><td>${place(p)}</td><td>${diskText(p, my.storage)[0]}</td><td class="n">${go(p.download_gb)}</td><td><button class="link" data-url="${esc(p.url)}">Télécharger</button></td></tr>`).join('')}</tbody></table></div>`;
 const table3d = (l, coder) => `<div class="wrap"><table><thead><tr>${['rank', 'name', 'mode', 'output', 'vram'].map(k => th('pc3', k)).join('')}<th></th></tr></thead><tbody>
   ${l.length ? l.map(p => `<tr><td class="n">${p.rank}</td><td><strong>${esc(p.name)}</strong><small>${esc(p.note)}</small></td><td>${esc(p.mode)}</td><td>${esc(p.output)}</td><td class="n">${p.vram_need ? go(p.vram_need) : 'aucune'}</td><td><button class="link" data-url="${esc(p.url)}">Télécharger</button></td></tr>`).join('') : '<tr><td colspan="6">Aucun générateur 3D ne tient dans cette configuration.</td></tr>'}</tbody></table></div>
   ${coder ? `<p class="note">Ces IA partent d'une image et créent un objet. Pour écrire des scripts Blender ou OpenSCAD, prenez plutôt ${esc(coder.name)} : <button class="link" data-url="${esc(coder.url)}">télécharger</button>.</p>` : ''}`;
@@ -172,7 +185,7 @@ function drawRows() {
       ? `<td><strong>${esc(t?.name ?? 'Aucun ne tient')}</strong><small>${esc(t?.output ?? '')}</small></td><td>${esc(t?.mode ?? '')}</td><td>${esc(p?.name ?? '')}<small>${p ? speed(p) : ''}</small></td>`
       : p ? `<td><strong>${esc(p.name)}</strong><small>${esc(p.quant.replace('UD-', ''))}, ${go(p.download_gb)}</small></td><td class="n">${speed(p)}</td><td class="n">${nf(p.quality)}</td><td>${place(p)}</td><td>${diskText(p, bench.storage).map((x, i) => i ? `<small>${x}</small>` : x).join('')}</td>` : '<td colspan="5">Aucun modèle ne tient</td>') + '</tr>';
     if (open) html += `<tr><td colspan="7"><div class="detail">${d3 ? `<ul>${r.trois_d.map(x => `<li><button class="link" data-url="${esc(x.url)}">${esc(x.name)}</button> (${esc(x.mode)}). ${esc(x.note)}</li>`).join('') || '<li>Aucun générateur ne tient dans cette configuration.</li>'}</ul>` : ''}
-      ${p ? `${d3 ? `<h3>${esc(p.name)} pour scripter Blender</h3>` : `<p>${esc(p.summary)}</p>`}${gauges(p, g.vram, bench.ram_gb, bench.storage)}${commands(p)}
+      ${p ? `${d3 ? `<h3>${esc(p.name)} pour scripter Blender</h3>` : `<p>${esc(p.summary)}</p>`}${gauges(p, g.vram, bench.ram_gb, bench.storage)}${bench.usage === 'jarvis' ? jarvisGuide(p) : commands(p)}
       <div class="actions"><button class="btn main" data-url="${esc(p.url)}">Télécharger ${esc(p.name)}</button></div>
       ${d3 ? '' : `<div><h3>Autres bons choix</h3><ul>${r.picks.slice(1).map(x => `<li><button class="link" data-url="${esc(x.url)}">${esc(x.name)}</button>, ${esc(x.quant.replace('UD-', ''))}, ${speed(x)}, ${PLACES[x.place][0].replace(/^C/, 'c').replace(/^P/, 'p')}</li>`).join('')}</ul></div>`}` : ''}</div></td></tr>`;
   });

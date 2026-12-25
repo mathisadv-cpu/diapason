@@ -1,6 +1,6 @@
 [package]
 name = "diapason"
-version = "1.1.0"
+version = "1.2.0"
 description = "Trouve la meilleure IA locale pour votre PC"
 authors = ["mathisadv-cpu"]
 license = "MIT"

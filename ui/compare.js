@@ -28,6 +28,7 @@ function renderCompare() {
       <div class="legend"><span class="k top">Conseillée à ce réglage</span><span class="k front">Aucune autre n'est à la fois plus rapide et plus intelligente</span><span class="k rest">Les autres</span></div></figcaption><div id="plot"></div></figure>
     <div id="cmp-side"></div>
     <div><div class="head"><h2>Classement</h2><p id="cmp-count"></p></div><div class="wrap" id="cmp-table"></div></div>
+    <p class="note">La note globale réunit l'intelligence et la vitesse selon le curseur : c'est elle qui désigne l'IA conseillée.</p>
     <p class="note">RAM, processeur et stockage : ceux de l'écran Mon PC (${go(my.ram_gb)} de ${esc(my.ram_type)}). Vitesses estimées, à ±50 % près. Le temps de réponse vaut pour ${WORDS} mots : certaines IA réfléchissent avant de répondre, ce qui ajoute de l'attente. L'intelligence est une note indicative, inspirée de tests publics et réduite selon la compression.</p>`;
   return loadCompare();
 }
@@ -46,7 +47,7 @@ function drawCompare() {
   const list = cmpShown(), top = list[0];
   $('#cmp-top').innerHTML = top ? `<h2>${esc(top.name)}</h2><p class="why">${esc(top.summary)}</p>
     <div class="facts"><div><b>${speed(top)}</b><span>vitesse estimée</span></div><div><b>${nf(top.quality)} / 100</b><span>intelligence</span></div><div><b>${secs(answerTime(top))}</b><span>pour ${WORDS} mots</span></div><div><b>${go(top.download_gb)}</b><span>à télécharger, ${esc(quantName(top))}</span></div></div>
-    <div class="actions"><button class="btn main" data-url="${esc(top.url)}">Télécharger ${esc(top.name)}</button></div>` : '<p>Aucune IA ne remplit ces conditions. Baissez la vitesse ou l\'intelligence minimale.</p>';
+    <div class="actions"><button class="btn main" data-url="${esc(top.url)}">Télécharger ${esc(top.name)}</button></div>${cmp.usage === 'jarvis' ? jarvisGuide(top) : ''}` : '<p>Aucune IA ne remplit ces conditions. Baissez la vitesse ou l\'intelligence minimale.</p>';
   $('#cmp-count').textContent = `${nf(list.length)} ${cmp.all ? 'versions' : 'IA'} sur ${nf(cmpData.picks.length)}. Cliquez sur un titre de colonne pour trier, cochez jusqu'à ${MAX_SEL} IA pour les mettre face à face.`;
   drawPlot(); drawSide(); drawCmpTable();
 }
